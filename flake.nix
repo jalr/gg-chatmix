@@ -64,20 +64,40 @@
       };
 
       config = lib.mkIf (config.services.gg-chatmix.enable) {
-        systemd.user.services.gg-chatmix = {
-          description = "GG Chatmix daemon";
-          serviceConfig = {
-            Type = "exec";
-            ExecStart = "${config.services.gg-chatmix.package}/bin/gg-chatmix";
-            Restart = "always";
+        systemd.user.services = {
+          gg-chatmix = {
+            description = "GG Chatmix daemon";
+            serviceConfig = {
+              Type = "exec";
+              ExecStart = "${config.services.gg-chatmix.package}/bin/gg-chatmix";
+              Restart = "always";
+            };
+            requires = [ "pipewire.service" ];
           };
-          requires = [ "pipewire.service" ];
+          gg-chatmix-check = {
+            description = "Stop gg-chatmix after resume if headset is disconnected";
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = "true";
+              ExecStart = "${pkgs.coreutils}/bin/true";
+              ExecStop = pkgs.writeShellScript "gg-chatmix-check" ''
+                if ! ${pkgs.usbutils}/bin/lsusb -d 1038:12e0 > /dev/null 2>&1; then
+                  echo "Headset not found, stopping gg-chatmix.service"
+                  ${pkgs.systemd}/bin/systemctl --user stop gg-chatmix.service
+                fi
+              '';
+            };
+            wantedBy = [ "sleep.target" ];
+          };
         };
 
         services.udev.packages = [
           (pkgs.writeTextFile {
             name = "gg_chatmix_udev";
-            text = ''SUBSYSTEMS=="usb", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="12e0", TAG+="uaccess", MODE="0666", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}="gg-chatmix.service"'';
+            text = ''
+              SUBSYSTEMS=="usb", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="12e0", \
+                TAG+="uaccess", MODE="0666", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}="gg-chatmix.service"
+            '';
             destination = "/etc/udev/rules.d/50-gg_chatmix.rules";
           })
         ];
