@@ -52,9 +52,7 @@
 
     defaultPackage.${system} = self.packages.${system}.gg-chatmix;
 
-    nixosModule = let 
-      pkgs = nixpkgs.legacyPackages.${system};
-    in { config, lib, pkgs, ... }:
+    nixosModule = { config, lib, pkgs, ... }:
     {
       options.services.gg-chatmix = {
         enable = lib.mkEnableOption "enable the gg-chatmix service";
